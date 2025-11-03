@@ -4,10 +4,11 @@ import controlador.ConsultaGlobalControlador;
 import controlador.DosisControlador; 
 import controlador.PacienteControlador;
 import controlador.RecordatorioControlador;
+import controlador.VacunaControlador; // <-- Import A\u00f1adido
 import dao.DosisAplicadaDAO;
 import dao.EstablecimientoDAO;
 import dao.PacienteDAO;
-import dao.VacunaDAO;
+import dao.VacunaDAO; // <-- Import A\u00f1adido
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -26,8 +27,8 @@ import modelo.Usuario;
 import util.SesionGlobal;
 
 /**
- * VISTA (JFrame) del Menú Principal para el ROL ENFERMERO/USUARIO.
- * (VERSIÓN FINAL Y ESTABLE: Incluye todos los m\u00e9todos de soporte.)
+ * VISTA (JFrame) del Men\u00fa Principal para el ROL ENFERMERO/USUARIO.
+ * (VERSI\u00d3N FINAL Y ESTABLE: Incluye todos los m\u00e9todos de soporte.)
  */
 public class FrmPrincipalUsuario extends JFrame {
 
@@ -43,7 +44,8 @@ public class FrmPrincipalUsuario extends JFrame {
     private JMenuItem itemRegistrarDosis;
     private JMenuItem itemConsultarPaciente;
     private JMenuItem itemVerRecordatorios; 
-    
+    private JMenuItem itemGestionVacunas; // <-- AÑADIDO PARA EL EJERCICIO
+
     // Componentes del Panel de Bienvenida
     private JLabel lblBienvenida;
     private JLabel lblRolEstablecimiento;
@@ -76,6 +78,7 @@ public class FrmPrincipalUsuario extends JFrame {
         itemRegistrarDosis = new JMenuItem("Registrar Dosis Aplicada");
         itemConsultarPaciente = new JMenuItem("Consultar Historial Global");
         itemVerRecordatorios = new JMenuItem("Ver Pr\u00f3ximas Dosis (Recordatorios)"); 
+        itemGestionVacunas = new JMenuItem("Gestionar Vacunas de mi Establecimiento"); // <-- AÑADIDO
 
         menuArchivo.add(itemCerrarSesion);
         menuArchivo.addSeparator();
@@ -87,6 +90,7 @@ public class FrmPrincipalUsuario extends JFrame {
         menuOperaciones.add(itemConsultarPaciente);
         menuOperaciones.addSeparator(); 
         menuOperaciones.add(itemVerRecordatorios);
+        menuOperaciones.add(itemGestionVacunas); // <-- AÑADIDO AQUÍ
 
         menuBar.add(menuArchivo);
         menuBar.add(menuOperaciones);
@@ -109,7 +113,7 @@ public class FrmPrincipalUsuario extends JFrame {
         panelCentral.add(panelInfo, BorderLayout.CENTER);
         
         // --- Footer ---
-        lblFooter = new JLabel("\u00a9 2024 Proyecto de Gesti\u00f3n de Vacunaci\u00f3n", SwingConstants.CENTER);
+        JLabel lblFooter = new JLabel("\u00a9 2024 Proyecto de Gesti\u00f3n de Vacunaci\u00f3n", SwingConstants.CENTER);
         lblFooter.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 5, 5, 5));
         lblFooter.setForeground(Color.GRAY);
         
@@ -118,17 +122,16 @@ public class FrmPrincipalUsuario extends JFrame {
         getContentPane().add(lblFooter, BorderLayout.SOUTH);
     }
     
-    // --- MÉTODO AÑADIDO PARA RESOLVER EL ERROR ---
+    // --- MÉTODO AÑADIDO PARA RESOLVER EL ERROR DE COMPILACIÓN ---
     /**
      * Aplica estilos modernos de FlatLaf (resolviendo el 'cannot find symbol').
      */
     private void aplicarEstilosFlatLaf() {
         // En este formulario, los estilos de FlatLaf se aplican autom\u00e1ticamente a los men\u00fas.
-        // Aqu\u00ed podr\u00edas a\u00f1adir estilos extra si fuera necesario.
+        // Este m\u00e9todo es necesario para que el compilador encuentre la llamada en el constructor.
     }
     
     private void cargarInfoUsuario() {
-        // (L\u00f3gica de carga de info es igual)
         Usuario usuario = util.SesionGlobal.getUsuario();
         
         if (usuario == null) {
@@ -151,9 +154,8 @@ public class FrmPrincipalUsuario extends JFrame {
     }
     
     private String obtenerNombreEstablecimiento(Usuario usuario) {
-        // ... (L\u00f3gica de Establecimiento es igual)
         Integer idEst = usuario.getIdEstablecimiento();
-        if (usuario.getTipo().equals("Admin")) { return "Rol: S\u00daPER-ADMINISTRADOR"; }
+        if (usuario.getTipo().equals("Admin")) { return "Rol: SÚPER-ADMINISTRADOR"; }
         if (idEst == null || idEst == 0) { return "Establecimiento: NO ASIGNADO"; }
         Establecimiento est = new EstablecimientoDAO().buscarPorId(idEst);
         return est != null ? "Establecimiento: " + est.getNombre() : "Establecimiento: ID no encontrado";
@@ -162,8 +164,6 @@ public class FrmPrincipalUsuario extends JFrame {
     private void agregarListeners() {
         
         // --- Listeners de Archivo (Salir/Cerrar Sesi\u00f3n) son iguales ---
-        
-        // --- Listeners de Operaciones ---
         
         // 1. GESTIONAR PACIENTES (CRUD)
         itemGestionPacientes.addActionListener(e -> {
@@ -209,6 +209,16 @@ public class FrmPrincipalUsuario extends JFrame {
                 new VacunaDAO()
             );
             ctrlRec.iniciar();
+        });
+
+        // 5. GESTIONAR VACUNAS (INVENTARIO LOCAL)
+        itemGestionVacunas.addActionListener(e -> {
+            FrmGestionVacunas vistaVac = new FrmGestionVacunas();
+            VacunaDAO daoVac = new VacunaDAO();
+            
+            VacunaControlador ctrlVac = new VacunaControlador(vistaVac, daoVac);
+            
+            ctrlVac.iniciar();
         });
     }
 }

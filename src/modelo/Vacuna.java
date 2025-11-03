@@ -2,7 +2,7 @@ package modelo;
 
 /**
  * Modelo (Entidad) que representa la tabla 'vacunas'.
- * (VERSIÓN FINAL: Incluye aislamiento por establecimiento y días para recordatorios)
+ * (VERSIÓN FINAL: Incluye aislamiento por establecimiento, días para recordatorios, y stock_actual)
  */
 public class Vacuna {
 
@@ -11,22 +11,24 @@ public class Vacuna {
     private String descripcion;
     private int dosisRequeridas; 
     private int diasEntreDosis; 
-    
-    // --- CAMPO DE AISLAMIENTO ---
     private int idEstablecimiento; 
+    
+    // --- CAMPO AÑADIDO: STOCK FÍSICO ---
+    private int stockActual; 
 
     // Constructor vacío
     public Vacuna() {
     }
 
     // Constructor completo para inserción/lectura
-    public Vacuna(int id, String nombre, String descripcion, int dosisRequeridas, int diasEntreDosis, int idEstablecimiento) {
+    public Vacuna(int id, String nombre, String descripcion, int dosisRequeridas, int diasEntreDosis, int idEstablecimiento, int stockActual) {
         this.id = id;
         this.nombre = nombre;
         this.descripcion = descripcion;
         this.dosisRequeridas = dosisRequeridas;
         this.diasEntreDosis = diasEntreDosis;
         this.idEstablecimiento = idEstablecimiento;
+        this.stockActual = stockActual;
     }
 
     // --- Getters y Setters ---
@@ -41,14 +43,16 @@ public class Vacuna {
     public void setDosisRequeridas(int dosisRequeridas) { this.dosisRequeridas = dosisRequeridas; }
     public int getDiasEntreDosis() { return diasEntreDosis; }
     public void setDiasEntreDosis(int diasEntreDosis) { this.diasEntreDosis = diasEntreDosis; }
+    public int getIdEstablecimiento() { return idEstablecimiento; }
+    public void setIdEstablecimiento(int idEstablecimiento) { this.idEstablecimiento = idEstablecimiento; }
     
-    // --- GETTER Y SETTER DE AISLAMIENTO ---
-    public int getIdEstablecimiento() {
-        return idEstablecimiento;
+    // --- GETTER Y SETTER DE INVENTARIO ---
+    public int getStockActual() {
+        return stockActual;
     }
 
-    public void setIdEstablecimiento(int idEstablecimiento) {
-        this.idEstablecimiento = idEstablecimiento;
+    public void setStockActual(int stockActual) {
+        this.stockActual = stockActual;
     }
     
     @Override

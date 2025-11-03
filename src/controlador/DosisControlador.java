@@ -23,6 +23,7 @@ import vista.FrmRegistrarDosis;
 
 /**
  * Controlador para el registro de Dosis Aplicadas.
+ * (VERSIÓN FINAL: Implementa la verificación y consumo de inventario)
  */
 public class DosisControlador implements ActionListener, ItemListener {
 
@@ -37,7 +38,7 @@ public class DosisControlador implements ActionListener, ItemListener {
     private final int idUsuarioRegistrador;
     private final int idEstablecimientoUsuario; 
 
-    // Constructor Vacío Explícito (Para estabilidad del compilador)
+    // Constructor 1: Vacío Explícito (Para estabilidad)
     public DosisControlador() {
         this.vista = null;
         this.pacienteDAO = null;
@@ -47,7 +48,6 @@ public class DosisControlador implements ActionListener, ItemListener {
         this.idUsuarioRegistrador = 0;
         this.idEstablecimientoUsuario = 0;
     }
-
 
     /**
      * CONSTRUCTOR PRINCIPAL: Recibe las 5 dependencias.
@@ -68,8 +68,6 @@ public class DosisControlador implements ActionListener, ItemListener {
         
         this.vista.getChkDosisExterna().addItemListener(this);
     }
-
-    // --- MÉTODOS DEL CONTROLADOR ---
 
     public void iniciar() {
         if (vista != null) {
@@ -105,13 +103,14 @@ public class DosisControlador implements ActionListener, ItemListener {
         // --- Combo Vacunas ---
         DefaultComboBoxModel<Vacuna> modeloVacuna = new DefaultComboBoxModel<>();
         
-        // ¡LÍNEA CORREGIDA! 5 argumentos para el constructor de Vacuna
-        modeloVacuna.addElement(new Vacuna(0, "[Seleccionar Vacuna]", "Descrip. Dummy", 0, 0));
+        // La Vacuna Dummy necesita 6 argumentos: (0, nombre, descripcion, dosisReq, diasEntreDosis, idEstablecimiento, stockActual)
+        modeloVacuna.addElement(new Vacuna(0, "[Seleccionar Vacuna]", "Descrip. Dummy", 0, 0, 0, 0));
         
-        vacunaDAO.listarTodos().forEach(modeloVacuna::addElement);
+        // CORRECCIÓN: Usamos listarPorEstablecimiento para que solo muestre las vacunas que tiene este hospital
+        vacunaDAO.listarPorEstablecimiento(idEstablecimientoUsuario).forEach(modeloVacuna::addElement);
         vista.getCboVacuna().setModel(modeloVacuna);
 
-        // --- Combo Establecimientos Internos (Todos los hospitales de la red) ---
+        // --- Combo Establecimientos Internos ---
         DefaultComboBoxModel<Establecimiento> modeloEstablecimiento = new DefaultComboBoxModel<>();
         modeloEstablecimiento.addElement(new Establecimiento(0, "[Hospitales de la Red]", "", ""));
         estDAO.listarTodos().forEach(modeloEstablecimiento::addElement);
@@ -147,7 +146,7 @@ public class DosisControlador implements ActionListener, ItemListener {
         String dni = vista.getTxtBuscarPacienteDNI().getText().trim();
         
         if (!Validaciones.esSoloNumeros(dni) || !Validaciones.tieneLongitudExacta(dni, 8)) {
-            JOptionPane.showMessageDialog(vista, "Ingrese un DNI válido (8 dígitos).", "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(vista, "Ingrese un DNI v\u00e1lido (8 d\u00edgitos).", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -160,8 +159,8 @@ public class DosisControlador implements ActionListener, ItemListener {
             cargarHistorial(pacienteEncontrado.getId());
         } else {
             JOptionPane.showMessageDialog(vista, 
-                "El paciente no está registrado en este establecimiento.\n" +
-                "Regístrelo primero en 'Gestionar Pacientes'.", 
+                "El paciente no est\u00e1 registrado en este establecimiento.\n" +
+                "Reg\u00edstrelo primero en 'Gestionar Pacientes'.", 
                 "Paciente No Encontrado", JOptionPane.WARNING_MESSAGE);
             
             limpiarHistorial();
@@ -199,8 +198,78 @@ public class DosisControlador implements ActionListener, ItemListener {
         }
     }
     
+    /**
+     * Registra una nueva dosis en la base de datos y RESTA STOCK.
+     */
     private void registrarDosis() {
-        // ... (Lógica de registro es igual)
+        // 1. OBTENER DATOS DE LA VISTA
+        String idPacienteStr = vista.getLblIdPaciente().getText();
+        Vacuna vacunaSeleccionada = (Vacuna) vista.getCboVacuna().getSelectedItem();
+        Date fechaUtil = vista.getDcFechaAplicacion().getDate();
+        String numDosisStr = vista.getTxtNumeroDosis().getText().trim();
+        boolean esExterna = vista.getChkDosisExterna().isSelected();
+        Establecimiento estSeleccionado = (Establecimiento) vista.getCboEstablecimientoInterno().getSelectedItem();
+        String lugarExterno = vista.getTxtLugarExterno().getText().trim();
+
+        // 2. VALIDACIONES DE DATOS
+        if (idPacienteStr.isEmpty()) { JOptionPane.showMessageDialog(vista, "Primero debe buscar y seleccionar un paciente.", "Error", JOptionPane.ERROR_MESSAGE); return; }
+        if (vacunaSeleccionada.getId() == 0) { JOptionPane.showMessageDialog(vista, "Debe seleccionar un tipo de vacuna.", "Error", JOptionPane.ERROR_MESSAGE); return; }
+        if (fechaUtil == null) { JOptionPane.showMessageDialog(vista, "Debe seleccionar la fecha de aplicaci\u00f3n.", "Error", JOptionPane.ERROR_MESSAGE); return; }
+        if (!Validaciones.esSoloNumeros(numDosisStr) || !Validaciones.noEstaVacio(numDosisStr)) { JOptionPane.showMessageDialog(vista, "N\u00famero de dosis inv\u00e1lido (debe ser un n\u00famero).", "Error", JOptionPane.ERROR_MESSAGE); return; }
+        if (esExterna && !Validaciones.noEstaVacio(lugarExterno)) { JOptionPane.showMessageDialog(vista, "Debe especificar el lugar externo donde se aplic\u00f3 la dosis.", "Error", JOptionPane.ERROR_MESSAGE); return; }
+
+        // --- VALIDACIÓN DE INVENTARIO (Solo si es dosis interna) ---
+        if (!esExterna) {
+            int stockActual = vacunaDAO.obtenerStockActual(vacunaSeleccionada.getId(), idEstablecimientoUsuario);
+            
+            if (stockActual < 1) {
+                JOptionPane.showMessageDialog(vista, "Stock de " + vacunaSeleccionada.getNombre() + " agotado (Stock: 0). No se puede registrar la dosis.", "Error de Inventario", JOptionPane.ERROR_MESSAGE);
+                return; // Detiene el registro
+            }
+        }
+        // --------------------------------------------------------
+
+        // 3. PREPARAR OBJETO MODELO
+        DosisAplicada dosis = new DosisAplicada();
+        dosis.setIdPaciente(Integer.parseInt(idPacienteStr));
+        dosis.setIdUsuario(this.idUsuarioRegistrador); 
+        dosis.setIdVacuna(vacunaSeleccionada.getId());
+        dosis.setFechaAplicacion(new java.sql.Date(fechaUtil.getTime()));
+        dosis.setNumeroDosis(Integer.parseInt(numDosisStr));
+        
+        // L\u00f3GICA DE ESTABLECIMIENTO
+        if (esExterna) {
+            dosis.setIdEstablecimiento(null); 
+            dosis.setLugarExterno(lugarExterno);
+        } else {
+            dosis.setIdEstablecimiento(estSeleccionado.getId());
+            dosis.setLugarExterno(null);
+        }
+
+        // 4. LLAMAR AL DAO
+        if (dosisDAO.registrar(dosis)) {
+            
+            // --- INVENTARIO: RESTAR STOCK DESPUÉS DEL REGISTRO EXITOSO ---
+            if (!esExterna) {
+                // Llama al DAO para restar 1 al stock de la vacuna en ESTE ESTABLECIMIENTO
+                boolean stockActualizado = vacunaDAO.actualizarStock(vacunaSeleccionada.getId(), idEstablecimientoUsuario, -1); // Restar 1
+                
+                if (stockActualizado) {
+                    JOptionPane.showMessageDialog(vista, "Dosis registrada con éxito.\nStock actualizado: -1.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                } else {
+                    JOptionPane.showMessageDialog(vista, "Dosis registrada, PERO FALLÓ LA ACTUALIZACIÓN DEL STOCK.", "Advertencia de Inventario", JOptionPane.WARNING_MESSAGE);
+                }
+            } else {
+                JOptionPane.showMessageDialog(vista, "Dosis externa registrada con éxito.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+            }
+            // -----------------------------------------------------------
+            
+            cargarHistorial(dosis.getIdPaciente()); 
+            limpiarRegistro();
+            
+        } else {
+            JOptionPane.showMessageDialog(vista, "Error al registrar la dosis.", "Error de BD", JOptionPane.ERROR_MESSAGE);
+        }
     }
     
     private void limpiarHistorial() {

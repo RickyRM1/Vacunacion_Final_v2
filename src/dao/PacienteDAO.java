@@ -8,11 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 import modelo.Paciente;
 import util.Conexion; 
-import util.Validaciones;
+import util.Validaciones; // Necesario para verificar si el campo correo est\u00e1 vac\u00edo
 
 /**
  * DAO para la entidad Paciente.
- * (VERSIÓN FINAL: Incluye campo 'correo' y seguridad de establecimiento)
+ * (VERSI\u00d3N FINAL: Incluye campo 'correo' y seguridad de establecimiento)
  */
 public class PacienteDAO {
 
@@ -21,6 +21,10 @@ public class PacienteDAO {
     
     // --- MÉTODOS CRUD CON SEGURIDAD ---
     
+    /**
+     * Crea un objeto Paciente a partir de un ResultSet.
+     * (Añadida compatibilidad con el campo 'correo')
+     */
     private Paciente crearObjetoPaciente(ResultSet rs) throws SQLException {
         Paciente p = new Paciente();
         p.setId(rs.getInt("id"));
@@ -31,7 +35,7 @@ public class PacienteDAO {
         p.setSexo(rs.getString("sexo"));
         p.setTelefono(rs.getString("telefono"));
         p.setDireccion(rs.getString("direccion"));
-        p.setCorreo(rs.getString("correo")); // <-- LECTURA DEL CAMPO CORREO
+        p.setCorreo(rs.getString("correo")); // <-- CAMPO AÑADIDO
         p.setIdEstablecimiento(rs.getInt("id_establecimiento"));
         return p;
     }
@@ -49,6 +53,7 @@ public class PacienteDAO {
             ps.setString(1, p.getDni());
             ps.setString(2, p.getNombres());
             ps.setString(3, p.getApellidos());
+            // Nota: Se asume que getFechaNacimiento() devuelve java.sql.Date
             ps.setDate(4, (java.sql.Date) p.getFechaNacimiento()); 
             ps.setString(5, p.getSexo());
             ps.setString(6, p.getTelefono());

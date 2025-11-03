@@ -9,40 +9,29 @@ import java.util.List;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 import modelo.Paciente;
-import util.SesionGlobal; // Para saber qué usuario está logueado
+import util.SesionGlobal;
 import util.Validaciones;
 import vista.FrmGestionPacientes;
 
-// IMPORT CORREGIDO:
-// Importamos java.util.Date (que usa el calendario JDateChooser)
-import java.util.Date;
-// No importamos java.sql.Date para evitar el conflicto.
-// Usaremos su nombre completo (java.sql.Date) cuando lo necesitemos.
+import java.util.Date; // <-- Solo importamos java.util.Date
 
 /**
  * Controlador para el CRUD de Pacientes.
- *
- * (VERSIÓN CORREGIDA: Arreglado el conflicto de Date y Date)
- * Implementa el Aislamiento de Datos
+ * (VERSIÓN FINAL: Implementa el Aislamiento de Datos, campo 'correo', y corrige el conflicto de Date)
  */
 public class PacienteControlador implements ActionListener {
 
     // --- Atributos ---
     private final FrmGestionPacientes vista;
     private final PacienteDAO modelo;
-    private final int idEstablecimientoUsuario; // ID del hospital del enfermero
+    private final int idEstablecimientoUsuario;
 
-    /**
-     * Constructor
-     */
     public PacienteControlador(FrmGestionPacientes vista, PacienteDAO modelo) {
         this.vista = vista;
         this.modelo = modelo;
         
-        // Obtenemos el ID del establecimiento del usuario logueado
-        this.idEstablecimientoUsuario = SesionGlobal.getUsuario().getIdEstablecimiento();
+        this.idEstablecimientoUsuario = util.SesionGlobal.getUsuario().getIdEstablecimiento();
         
-        // --- Registrar Listeners (Oyentes) ---
         this.vista.getBtnGuardar().addActionListener(this);
         this.vista.getBtnLimpiar().addActionListener(this);
         this.vista.getBtnEliminar().addActionListener(this);
@@ -56,21 +45,14 @@ public class PacienteControlador implements ActionListener {
         });
     }
 
-    /**
-     * Inicia la vista y carga los datos iniciales.
-     */
     public void iniciar() {
         vista.setVisible(true);
         vista.setTitle(vista.getTitle() + " - [Establecimiento ID: " + idEstablecimientoUsuario + "]");
-        actualizarTabla(); // Carga los pacientes SOLO de este hospital
+        actualizarTabla();
     }
     
-    /**
-     * Método principal que se dispara con los clics en botones.
-     */
     @Override
     public void actionPerformed(ActionEvent e) {
-        
         if (e.getSource() == vista.getBtnGuardar()) {
             guardarPaciente();
         } 
@@ -85,12 +67,9 @@ public class PacienteControlador implements ActionListener {
         }
     }
 
-    /**
-     * Carga la tabla SÓLO con los pacientes del establecimiento del usuario.
-     */
     private void actualizarTabla() {
         DefaultTableModel modeloTabla = vista.getModeloTabla();
-        modeloTabla.setRowCount(0); // Limpia la tabla
+        modeloTabla.setRowCount(0);
         
         List<Paciente> lista = modelo.listarPorEstablecimiento(idEstablecimientoUsuario);
         
@@ -108,18 +87,14 @@ public class PacienteControlador implements ActionListener {
         }
     }
 
-    /**
-     * Carga los datos de la fila seleccionada en el formulario.
-     */
     private void cargarDatosFormulario() {
         int filaSel = vista.getTablaPacientes().getSelectedRow();
         if (filaSel == -1) return; 
 
         DefaultTableModel modeloTabla = vista.getModeloTabla();
-        
         String dni = modeloTabla.getValueAt(filaSel, 1).toString();
         
-        // LÍNEA CORREGIDA: Usamos el nombre completo de la clase
+        // CORRECCIÓN: Usamos el nombre completo para java.sql.Date
         java.sql.Date fechaNac = (java.sql.Date) modeloTabla.getValueAt(filaSel, 4);
 
         Paciente pCompleto = modelo.buscarPorDniEnEstablecimiento(dni, idEstablecimientoUsuario);
@@ -134,15 +109,13 @@ public class PacienteControlador implements ActionListener {
         vista.getTxtDni().setText(pCompleto.getDni());
         vista.getTxtNombres().setText(pCompleto.getNombres());
         vista.getTxtApellidos().setText(pCompleto.getApellidos());
-        vista.getDcFechaNacimiento().setDate(fechaNac); // JDateChooser usa java.util.Date (y sql.Date es hijo de util.Date)
+        vista.getDcFechaNacimiento().setDate(fechaNac);
         vista.getCboSexo().setSelectedItem(pCompleto.getSexo());
         vista.getTxtTelefono().setText(pCompleto.getTelefono());
         vista.getTxtDireccion().setText(pCompleto.getDireccion());
+        vista.getTxtCorreo().setText(pCompleto.getCorreo());
     }
     
-    /**
-     * Limpia todos los campos del formulario.
-     */
     private void limpiarFormulario() {
         vista.getTxtId().setText("");
         vista.getTxtDni().setText("");
@@ -152,21 +125,20 @@ public class PacienteControlador implements ActionListener {
         vista.getCboSexo().setSelectedIndex(0);
         vista.getTxtTelefono().setText("");
         vista.getTxtDireccion().setText("");
+        vista.getTxtCorreo().setText("");
         vista.getTablaPacientes().clearSelection();
     }
 
-    /**
-     * Valida y guarda (Crea o Actualiza) un paciente.
-     */
     private void guardarPaciente() {
         // 1. OBTENER DATOS DE LA VISTA
         String dni = vista.getTxtDni().getText().trim();
         String nombres = vista.getTxtNombres().getText().trim();
         String apellidos = vista.getTxtApellidos().getText().trim();
-        Date fechaNacUtil = vista.getDcFechaNacimiento().getDate(); // java.util.Date
+        Date fechaNacUtil = vista.getDcFechaNacimiento().getDate();
         String sexo = vista.getCboSexo().getSelectedItem().toString();
         String telefono = vista.getTxtTelefono().getText().trim();
         String direccion = vista.getTxtDireccion().getText().trim();
+        String correo = vista.getTxtCorreo().getText().trim();
         String id = vista.getTxtId().getText();
 
         // 2. VALIDACIONES
@@ -174,15 +146,25 @@ public class PacienteControlador implements ActionListener {
             JOptionPane.showMessageDialog(vista, "DNI, Nombres y Apellidos son obligatorios.", "Error de Validación", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        // ... (resto de validaciones que te pasé antes) ...
-        if (!Validaciones.esSoloNumeros(dni)) { /* ... */ return; }
-        if (!Validaciones.tieneLongitudExacta(dni, 8)) { /* ... */ return; }
-        if (fechaNacUtil == null) { /* ... */ return; }
         
+        if (!Validaciones.esSoloNumeros(dni) || !Validaciones.tieneLongitudExacta(dni, 8)) {
+            JOptionPane.showMessageDialog(vista, "El DNI debe tener 8 dígitos numéricos.", "Error de Validación", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        if (fechaNacUtil == null) {
+            JOptionPane.showMessageDialog(vista, "Debe seleccionar la fecha de nacimiento.", "Error de Validación", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        if (Validaciones.noEstaVacio(correo) && !Validaciones.esCorreoValido(correo)) {
+            JOptionPane.showMessageDialog(vista, "El formato del correo es inválido.", "Error de Validación", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+
         // 3. PREPARAR EL OBJETO MODELO
-        
-        // LÍNEA CORREGIDA: Usamos el nombre completo de la clase
-        // Convertimos java.util.Date a java.sql.Date
+        // CORRECCIÓN: Usamos el nombre completo para java.sql.Date
         java.sql.Date fechaNacSql = new java.sql.Date(fechaNacUtil.getTime());
         
         Paciente p = new Paciente();
@@ -193,7 +175,8 @@ public class PacienteControlador implements ActionListener {
         p.setSexo(sexo);
         p.setTelefono(telefono);
         p.setDireccion(direccion);
-        p.setIdEstablecimiento(idEstablecimientoUsuario); // ¡Aislamiento de Datos!
+        p.setCorreo(correo);
+        p.setIdEstablecimiento(idEstablecimientoUsuario); 
 
         // 4. LLAMAR AL DAO (Crear o Actualizar)
         boolean resultado;
@@ -204,6 +187,7 @@ public class PacienteControlador implements ActionListener {
                 JOptionPane.showMessageDialog(vista, "El DNI ingresado ya existe en la base de datos (posiblemente en otro establecimiento).", "Error de Duplicado", JOptionPane.ERROR_MESSAGE);
                 return;
             }
+            
             resultado = modelo.registrar(p);
             if (resultado) {
                 JOptionPane.showMessageDialog(vista, "Paciente registrado exitosamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
@@ -226,9 +210,7 @@ public class PacienteControlador implements ActionListener {
         }
     }
     
-    /**
-     * Elimina el paciente seleccionado en la tabla.
-     */
+    // ... (El resto de métodos de eliminaci\u00f3n y b\u00fasqueda son correctos)
     private void eliminarPaciente() {
         int filaSel = vista.getTablaPacientes().getSelectedRow();
         if (filaSel == -1) {
@@ -252,13 +234,11 @@ public class PacienteControlador implements ActionListener {
         }
     }
     
-    /**
-     * Busca un paciente por DNI DENTRO del establecimiento actual.
-     */
     private void buscarPaciente() {
         String dniBusqueda = JOptionPane.showInputDialog(vista, "Ingrese el DNI del paciente a buscar (en este establecimiento):", "Buscar Paciente", JOptionPane.PLAIN_MESSAGE);
         
         if (dniBusqueda != null && !dniBusqueda.trim().isEmpty()) {
+            
             Paciente p = modelo.buscarPorDniEnEstablecimiento(dniBusqueda.trim(), idEstablecimientoUsuario);
             
             if (p != null) {
@@ -269,9 +249,6 @@ public class PacienteControlador implements ActionListener {
         }
     }
     
-    /**
-     * Método de ayuda para cargar un objeto Paciente en el formulario.
-     */
     private void cargarPacienteEnFormulario(Paciente p) {
         vista.getTxtId().setText(String.valueOf(p.getId()));
         vista.getTxtDni().setText(p.getDni());
@@ -281,5 +258,6 @@ public class PacienteControlador implements ActionListener {
         vista.getCboSexo().setSelectedItem(p.getSexo());
         vista.getTxtTelefono().setText(p.getTelefono());
         vista.getTxtDireccion().setText(p.getDireccion());
+        vista.getTxtCorreo().setText(p.getCorreo());
     }
 }
